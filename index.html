@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ES-1 mkII Converter</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="stage"><div id="panel" class="panel"></div></div>
+
+  <div class="dock">
+    <section class="card wide">
+      <h3>Pattern overview <span class="hint">click any cell to toggle a step · rows are the ES-1 parts</span></h3>
+      <div id="grid" class="grid"></div>
+    </section>
+
+    <section class="card">
+      <h3>1 · MIDI file → pattern</h3>
+      <div class="row">
+        <label class="file big">Choose MIDI file…<input id="midiFile" type="file" accept=".mid,.midi,.rmi,audio/midi" hidden></label>
+        <span id="midiInfo" class="muted">No file loaded. Drop a .mid anywhere on the page.</span>
+      </div>
+      <div class="row">
+        <label>Start at bar <select id="startBar"></select></label>
+        <label>Bars <select id="bars"><option>1</option><option>2</option><option>3</option><option selected>4</option></select></label>
+        <label><input id="useAccent" type="checkbox" checked> Accent loud notes (velocity ≥ <input id="accentVel" type="number" min="1" max="127" value="110" style="width:48px">)</label>
+      </div>
+      <table id="mapTable" class="map"></table>
+    </section>
+
+    <section class="card">
+      <h3>2 · Sounds for each part</h3>
+      <div class="row muted">Upload your own samples (WAV, AIFF, MP3…) or use the built-in ones. Each part becomes one ES-1 sample.</div>
+      <div class="row">
+        <label class="file">Upload samples…<input id="sampleFiles" type="file" accept="audio/*,.wav,.aif,.aiff" multiple hidden></label>
+        <label>Root note of uploaded melodic samples <select id="rootNote"></select></label>
+        <label>First sample no. <input id="firstSample" type="number" min="0" max="99" value="0" style="width:48px"></label>
+      </div>
+      <table id="soundTable" class="sounds"></table>
+      <div id="memInfo" class="muted"></div>
+    </section>
+
+    <section class="card">
+      <h3>3 · Export &amp; send to the ES-1</h3>
+      <div class="row">
+        <button id="btnZip" class="primary">Download card files (.zip)</button>
+        <button id="btnSyx">Download pattern (.syx)</button>
+      </div>
+      <div class="row muted">The zip has the WAVs (named 00.wav, 01.wav … for the card's root), the pattern .syx and a how-to.</div>
+      <div class="row">
+        <button id="btnMidi">Connect MIDI</button>
+        <label>Out <select id="midiOut"><option value="">—</option></select></label>
+        <label>In <select id="midiIn"><option value="">—</option></select></label>
+        <label>ES-1 Global MIDI ch <input id="midiCh" type="number" min="1" max="16" value="1" style="width:44px"></label>
+      </div>
+      <div class="row">
+        <button id="btnSend">Send pattern to ES-1</button>
+        <button id="btnWrite">Write to pattern slot…</button>
+        <select id="slot"></select>
+        <button id="btnGet">Get pattern from ES-1</button>
+        <label class="file">Open .syx<input id="syxFile" type="file" accept=".syx" hidden></label>
+      </div>
+      <div id="status" class="status">MIDI not connected.</div>
+    </section>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
