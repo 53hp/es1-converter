@@ -14,7 +14,24 @@ const ACCENT_STEPS = 1660;
 const ACCENT_MOTION = 1668;
 export const STEREO_CAPABLE = [true, false, true, false, false, false, false, false, false]; // parts 1 and 3
 
-export const EFFECT_TYPES = ['Reverb', 'Flanger/Chorus', 'Phaser', 'Ring Mod', 'Pitch Shifter', 'Compressor',
+// Scale/Beat (TABLE2 byte 2 b5,4). A pattern is 1-4 "pages" (Length); each page is one row of the
+// 16 step keys. Triplet beats use only the first 12 keys of a page. Step data is always stored as
+// page*16 + key, so a triplet page leaves bits 12-15 empty.
+//   perPage = steps on one page, perBar = steps in one 4/4 bar
+export const GRIDS = [
+  { name: '16th', perPage: 16, perBar: 16 },
+  { name: '32nd', perPage: 16, perBar: 32 },
+  { name: '8th triplet', perPage: 12, perBar: 12 },
+  { name: '16th triplet', perPage: 12, perBar: 24 },
+];
+/** Storage indices (0-63) the sequencer plays, in order, for a pattern's scale and length. */
+export function playOrder(scale, length) {
+  const g = GRIDS[scale] || GRIDS[0]; const out = [];
+  for (let pg = 0; pg < length; pg++) for (let k = 0; k < g.perPage; k++) out.push(pg * 16 + k);
+  return out;
+}
+
+export const EFFECT_TYPES =['Reverb', 'Flanger/Chorus', 'Phaser', 'Ring Mod', 'Pitch Shifter', 'Compressor',
   'Distortion', 'Decimator', 'Isolator', 'Resonance Filter', 'Wah'];
 
 export function defaultPattern() {

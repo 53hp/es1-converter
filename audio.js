@@ -1,3 +1,4 @@
+import { GRIDS, playOrder } from './es1.js';
 // Sounds: built-in synthesized drums/tones, decoding uploads, rendering to ES-1 format
 // (mono, 16-bit, 32 kHz), WAV writing, and a pattern preview player.
 
@@ -133,11 +134,12 @@ export class Player {
     this.stop();
     const ctx = this.ctx; let next = ctx.currentTime + 0.06; this.step = 0;
     const tick = () => {
-      const st = getState(); const total = st.pattern.length * 16;
+      const st = getState(); const order = playOrder(st.pattern.scale, st.pattern.length); const total = order.length;
+      const perBar = GRIDS[st.pattern.scale]?.perBar || 16;
       while (next < ctx.currentTime + 0.12) {
-        const step = this.step % total, p = st.pattern;
-        const spb = 60 / p.tempo / 4;
-        const swing = step % 2 ? spb * 2 * (p.swing / 100) : 0;     // swing delays the off-beat 16ths
+        const step = order[this.step % total], p = st.pattern;
+        const spb = 60 / p.tempo * 4 / perBar;
+        const swing = (this.step % total) % 2 ? spb * 2 * (p.swing / 100) : 0;     // swing delays the off-beat 16ths
         p.parts.forEach((pt, i) => { if (pt.steps[step] && st.data[i]) this.trigger(i, pt, st.data[i], next + swing, p.accent[step], p.accentLevel); });
         const shown = step, at = next;
         setTimeout(() => this.onStep && this.onStep(shown), Math.max(0, (at - ctx.currentTime) * 1000));

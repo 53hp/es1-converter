@@ -1,6 +1,6 @@
-import { PARTS, STEPS, EFFECT_TYPES, defaultPattern, patternDump, patternWriteRequest, patternDumpRequest,
+import { PARTS, STEPS, GRIDS, EFFECT_TYPES, defaultPattern, patternDump, patternWriteRequest, patternDumpRequest,
   patternName, parseSysex } from './es1.js';
-import { parseMidiFile, convert, autoAssign, ROLE_SOUND, noteName } from './midi-file.js';
+import { parseMidiFile, convert, songBars, autoAssign, ROLE_SOUND, noteName } from './midi-file.js';
 import { BUILTINS, builtinData, decodeFile, renderForES1, wavBytes, Player, ES1_RATE } from './audio.js';
 import { makeZip } from './zip.js';
 
@@ -74,9 +74,11 @@ function syncPatternSamples() {
 // ======================================================================
 function rebuildFromMidi(freshSounds) {
   if (!S.midi) return;
-  const conv = S.conv = convert(S.midi, { startBar: +$('startBar').value, bars: +$('bars').value });
+  const scale = +$('grid').value;
+  fillLengthOptions(scale);
+  const conv = S.conv = convert(S.midi, { startBar: +$('startBar').value, scale, pages: $('bars').value });
   const p = S.pattern;
-  p.tempo = conv.tempo; p.length = conv.bars;
+  p.tempo = conv.tempo; p.length = conv.pages; p.scale = scale;
   p.parts.forEach(pt => pt.steps.fill(false)); p.accent.fill(false);
   const maxVel = new Array(STEPS).fill(0), vels = new Set();
   const gotNote = new Set();
@@ -106,27 +108,47 @@ function rebuildFromMidi(freshSounds) {
   }
   S.bar = 0;
   refreshAll();
+  showLengthInfo();
+}
+
+// Length choices depend on the grid: 4 pages = 4 bars of 16ths / 8th triplets, 2 bars of 32nds / 16th triplets.
+const fmtBars = b => (b === 0.5 ? '½' : Number.isInteger(b) ? String(b) : Math.floor(b) + '½') + (b > 1 ? ' bars' : ' bar');
+function fillLengthOptions(scale) {
+  const sel = $('bars'), keep = sel.value || 'auto', g = GRIDS[scale];
+  const auto = S.midi ? Math.min(4, Math.ceil(songBars(S.midi, +$('startBar').value) * g.perBar / g.perPage - 1e-9)) : 4;
+  sel.replaceChildren(h('option', { value: 'auto' }, `Auto (${fmtBars(auto * g.perPage / g.perBar)})`),
+    ...[1, 2, 3, 4].map(n => h('option', { value: n }, fmtBars(n * g.perPage / g.perBar) + ` (${n * g.perPage} steps)`)));
+  sel.value = keep;
+}
+function showLengthInfo() {
+  const c = S.conv; if (!c) return;
+  const g = GRIDS[S.pattern.scale];
+  let msg = `Pattern: ${fmtBars(c.bars)} of ${g.name}, ${c.pages * g.perPage} steps.`;
+  if (c.songBars > c.bars) msg += ` The MIDI is ${fmtBars(c.songBars)} from the start bar, so everything after ${fmtBars(c.bars)} is cut off` + (c.trimmed ? ` (${c.trimmed} notes).` : '.');
+  else if (c.trimmed) msg += ` ${c.trimmed} note(s) past the end were cut off.`;
+  $('lengthInfo').textContent = msg;
 }
 
 async function loadMidiFile(file) {
   try {
     S.midi = parseMidiFile(await file.arrayBuffer()); S.midiName = file.name.replace(/\.[^.]+$/, '');
   } catch (e) { setStatus('Could not read that MIDI file: ' + e.message, true); return; }
-  const c0 = convert(S.midi, { startBar: 0, bars: 4 });
+  const c0 = convert(S.midi, { startBar: 0 });
   const sb = $('startBar');
   sb.replaceChildren(...Array.from({ length: Math.max(1, c0.totalBars) }, (_, i) => h('option', { value: i }, String(i + 1))));
   // Start at the first bar that has notes
   const firstTick = S.midi.notes[0]?.tick || 0;
   const ts = c0.timeSig; const tpb = S.midi.ppq * 4 * ts.num / ts.den;
   sb.value = Math.floor(firstTick / tpb);
-  const c = convert(S.midi, { startBar: +sb.value, bars: 4 });
+  $('bars').value = 'auto';
+  const c = convert(S.midi, { startBar: +sb.value, scale: +$('grid').value, pages: 'auto' });
   S.assign = autoAssign(c.sources);
   S.sound.forEach(snd => { snd.note = null; snd.tune = 0; });
   $('midiInfo').textContent = `${file.name} · ${c.tempo} BPM · ${ts.num}/${ts.den} · ${c0.totalBars} bars · ${S.midi.notes.length} notes`;
-  if (ts.num / ts.den !== 1) $('midiInfo').textContent += ' (not 4/4: each bar is still split into 16 steps)';
+  if (ts.num / ts.den !== 1) $('midiInfo').textContent += ' (not 4/4: the ES-1 is 4/4 only, so bars are cut at 4 beats)';
   rebuildFromMidi(true);
   const ignored = c.sources.filter(s => S.assign[s.id] < 0).length;
-  setStatus(`Converted ${c.sources.length} drum/note sources into ${c.bars} bar(s).` + (ignored ? ` ${ignored} note(s) didn't fit in the 9 parts — assign them in the table.` : ''));
+  setStatus(`Converted ${c.sources.length} drum/note sources into ${fmtBars(c.bars)}.` + (ignored ? ` ${ignored} note(s) didn't fit in the 9 parts — assign them in the table.` : ''));
 }
 
 // ======================================================================
@@ -314,6 +336,7 @@ function stepPress(k) {
     else flash('---');
     S.shift = false; keyShift.lit(false); refreshAll(); return;
   }
+  if (k >= GRIDS[S.pattern.scale].perPage) { flash('---'); return; }   // triplet pages use keys 1-12
   const i = S.bar * 16 + k;
   const arr = S.accentMode ? S.pattern.accent : S.pattern.parts[S.part].steps;
   arr[i] = !arr[i];
@@ -363,13 +386,18 @@ function refreshKnobs() {
 // Dock: overview grid, mapping table, sound table
 // ======================================================================
 function refreshGrid() {
-  const g = $('grid'); const p = S.pattern; const rows = [];
+  const g = $('pgrid'); const p = S.pattern; const rows = [];
+  const gr = GRIDS[p.scale] || GRIDS[0], perBeat = gr.perBar / 4;
+  const pos = s => Math.floor(s / 16) * gr.perPage + (s % 16);           // musical step number
+  const out = s => s >= p.length * 16 || s % 16 >= gr.perPage;
+  const beat = s => !out(s) && pos(s) % perBeat === 0;
   const head = h('div', { class: 'grow head' }, h('div', { class: 'gname' }, ''),
-    ...Array.from({ length: 64 }, (_, s) => h('div', { class: 'cell hd' + (s % 16 === 0 ? ' bar' : '') + (s >= p.length * 16 ? ' out' : '') }, s % 16 === 0 ? String(s / 16 + 1) : s % 4 === 0 ? '·' : '')));
+    ...Array.from({ length: 64 }, (_, s) => h('div', { class: 'cell hd' + (s % 16 === 0 ? ' bar' : '') + (out(s) ? ' out' : '') },
+      s % 16 === 0 ? String(s / 16 + 1) : beat(s) ? '·' : '')));
   rows.push(head);
   const mk = (name, sub, arr, onToggle, sel) => h('div', { class: 'grow' + (sel ? ' sel' : '') },
     h('div', { class: 'gname' }, h('b', {}, name), h('small', {}, sub)),
-    ...arr.map((on, s) => h('div', { class: 'cell' + (on ? ' on' : '') + (s % 16 === 0 ? ' bar' : '') + (s % 4 === 0 ? ' beat' : '') + (s >= p.length * 16 ? ' out' : '') + (p.accent[s] ? ' acc' : ''),
+    ...arr.map((on, s) => h('div', { class: 'cell' + (on ? ' on' : '') + (s % 16 === 0 ? ' bar' : '') + (beat(s) ? ' beat' : '') + (out(s) ? ' out' : '') + (p.accent[s] ? ' acc' : ''),
       'data-s': s, onpointerdown: () => { onToggle(s); } })));
   p.parts.forEach((pt, i) => rows.push(mk('Part ' + PARTS[i], soundLabel(S.sound[i].src) + (S.sound[i].note != null ? ' · ' + noteName(S.sound[i].note) : ''), pt.steps,
     s => { pt.steps[s] = !pt.steps[s]; if (pt.steps[s]) { audition(i); } S.part = i; S.accentMode = false; refreshAll(); }, !S.accentMode && S.part === i)));
@@ -553,6 +581,7 @@ function getPattern() {
 }
 function loadPattern(p) {
   S.pattern = p; S.sound.forEach(s => { s.src = null; s.note = null; s.tune = 0; });
+  $('grid').value = p.scale; fillLengthOptions(p.scale); $('bars').value = p.length;
   S.bar = 0; refreshAll();
 }
 
@@ -576,6 +605,8 @@ function init() {
   $('midiFile').onchange = e => e.target.files[0] && loadMidiFile(e.target.files[0]);
   $('startBar').onchange = () => rebuildFromMidi(false);
   $('bars').onchange = () => rebuildFromMidi(false);
+  $('grid').onchange = () => rebuildFromMidi(false);
+  fillLengthOptions(0);
   $('useAccent').onchange = () => rebuildFromMidi(false);
   $('accentVel').onchange = () => rebuildFromMidi(false);
   $('sampleFiles').onchange = async e => {

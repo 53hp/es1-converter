@@ -11,7 +11,7 @@
   <div class="dock">
     <section class="card wide">
       <h3>Pattern overview <span class="hint">click any cell to toggle a step · rows are the ES-1 parts</span></h3>
-      <div id="grid" class="grid"></div>
+      <div id="pgrid" class="grid"></div>
     </section>
 
     <section class="card">
@@ -22,9 +22,13 @@
       </div>
       <div class="row">
         <label>Start at bar <select id="startBar"></select></label>
-        <label>Bars <select id="bars"><option>1</option><option>2</option><option>3</option><option selected>4</option></select></label>
+        <label>Quantize to <select id="grid" title="Every note snaps to the nearest step of this grid (this is also the ES-1's Beat setting)">
+          <option value="0" selected>16th notes</option><option value="1">32nd notes</option>
+          <option value="2">8th triplets</option><option value="3">16th triplets</option></select></label>
+        <label>Length <select id="bars" title="Auto = as long as the MIDI file, up to what one ES-1 pattern holds. Anything longer is cut off."></select></label>
         <label><input id="useAccent" type="checkbox" checked> Accent loud notes (velocity ≥ <input id="accentVel" type="number" min="1" max="127" value="110" style="width:48px">)</label>
       </div>
+      <div id="lengthInfo" class="row muted"></div>
       <table id="mapTable" class="map"></table>
     </section>
 
