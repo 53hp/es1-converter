@@ -399,9 +399,13 @@ function refreshGrid() {
     h('div', { class: 'gname' }, h('b', {}, name), h('small', {}, sub)),
     ...arr.map((on, s) => h('div', { class: 'cell' + (on ? ' on' : '') + (s % 16 === 0 ? ' bar' : '') + (beat(s) ? ' beat' : '') + (out(s) ? ' out' : '') + (p.accent[s] ? ' acc' : ''),
       'data-s': s, onpointerdown: () => { onToggle(s); } })));
-  p.parts.forEach((pt, i) => rows.push(mk('Part ' + PARTS[i], soundLabel(S.sound[i].src) + (S.sound[i].note != null ? ' · ' + noteName(S.sound[i].note) : ''), pt.steps,
-    s => { pt.steps[s] = !pt.steps[s]; if (pt.steps[s]) { audition(i); } S.part = i; S.accentMode = false; refreshAll(); }, !S.accentMode && S.part === i)));
+  // Like a drum-machine piano roll: Accent on top, then 7B down to Part 1 (kick) at the bottom.
   rows.push(mk('Accent', 'louder hits', p.accent, s => { p.accent[s] = !p.accent[s]; refreshAll(); }, S.accentMode));
+  for (let i = p.parts.length - 1; i >= 0; i--) {
+    const pt = p.parts[i];
+    rows.push(mk('Part ' + PARTS[i], soundLabel(S.sound[i].src) + (S.sound[i].note != null ? ' · ' + noteName(S.sound[i].note) : ''), pt.steps,
+      s => { pt.steps[s] = !pt.steps[s]; if (pt.steps[s]) { audition(i); } S.part = i; S.accentMode = false; refreshAll(); }, !S.accentMode && S.part === i));
+  }
   g.replaceChildren(...rows);
   if (lastPlay >= 0) showPlayStep(lastPlay);
 }
