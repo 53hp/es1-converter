@@ -3,6 +3,9 @@
 Turns a MIDI file (up to one pattern's length) into a Korg Electribe ES-1 / ES-1mkII pattern. It also turns your sounds into WAV files the ES-1 can load from a SmartMedia card.
 
 ## Run it
+Double-click **Start ES-1 Converter.command** in this folder. It starts the app and opens it in Chrome. Leave its Terminal window open while you use the app; close the window to stop it.
+
+Or from Terminal:
 ```bash
 cd "/Users/danoconnor/Documents/Claude Code/ES-1 Converter" && python3 -m http.server 5133
 ```
