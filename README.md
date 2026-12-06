@@ -7,7 +7,7 @@ Double-click **Start ES-1 Converter.command** in this folder. It starts the app 
 
 Or from Terminal:
 ```bash
-cd "/Users/danoconnor/Documents/Claude Code/ES-1 Converter" && python3 -m http.server 5133
+cd "path/to/es1-converter" && python3 -m http.server 5133
 ```
 Open http://localhost:5133 in **Chrome or Edge**. Web MIDI only works there.
 
